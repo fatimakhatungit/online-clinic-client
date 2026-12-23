@@ -1,0 +1,37 @@
+{
+  "name": "mentora-client",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@better-auth/mongo-adapter": "^1.6.11",
+    "@gravity-ui/icons": "^2.18.0",
+    "@heroui/react": "^3.2.1",
+    "@heroui/styles": "^3.2.1",
+    "@stripe/stripe-js": "^9.8.0",
+    "@tailwindcss/vite": "^4.3.1",
+    "better-auth": "^1.6.11",
+    "lucide-react": "^1.21.0",
+    "mongodb": "^7.2.0",
+    "motion": "^12.40.0",
+    "next": "^16.2.6",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "react-hot-toast": "^2.6.0",
+    "recharts": "^3.9.0",
+    "stripe": "^22.2.3",
+    "swiper": "^12.2.0",
+    "swr": "^2.4.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.6",
+    "tailwindcss": "^4.3.1"
+  }
+}
