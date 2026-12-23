@@ -1,6 +1,8 @@
 import { Jost } from "next/font/google";
 import "./globals.css";
 import { Toaster } from 'react-hot-toast';
+import { MainNavbar } from "@/components/Navbar";
+import Footer from "@/components/Footer";
 
 const jost = Jost({
   subsets: ["latin"],
@@ -10,11 +12,11 @@ const jost = Jost({
 export const metadata = {
   title: {
     default:
-      "Online Clinic – Smart Doctor Appointment & Clinic Management Platform",
+      "Online Clinic | Smart Doctor Appointment",
     template: "%s | Online Clinic",
   },
   description:
-    "A full-stack doctor appointment and clinic management platform with Patient, Doctor, and Admin dashboards, online appointment booking, secure authentication, and payment integration.",
+    "Book doctor appointments online and manage your healthcare with Online Clinic.",
 };
 
 export default function RootLayout({ children }) {
@@ -25,8 +27,9 @@ export default function RootLayout({ children }) {
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col text-slate-900 font-sans">
-         
+             <MainNavbar />
         <main className="grow">{children}</main> 
+        <Footer></Footer>
      
         <Toaster />
         
