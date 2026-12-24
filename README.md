@@ -1,8 +1,8 @@
-# 🏥 MediCare Connect – Hospital Appointment & Healthcare Management System
+# 🏥 OnlineClinic – Hospital Appointment & Healthcare Management System
 
 ## 📌 Project Overview
 
-MediCare Connect is a modern healthcare management platform that connects patients, doctors, and administrators through a centralized digital healthcare ecosystem.
+OnlineClinic is a modern healthcare management platform that connects patients, doctors, and administrators through a centralized digital healthcare ecosystem.
 
 The platform simplifies appointment booking, doctor schedule management, patient consultation, online payments, and healthcare record management.
 
@@ -161,7 +161,7 @@ Patients can search for doctors, book appointments, make secure payments, manage
 
 * Dynamic Testimonials
 
-### Why Choose MediCare Connect
+### Why Choose OnlineClinic
 
 * Healthcare Benefits
 * Platform Advantages

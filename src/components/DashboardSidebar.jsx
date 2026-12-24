@@ -66,7 +66,7 @@ export function DashboardSidebar() {
       <aside className="hidden lg:block w-72 shrink-0 border-r bg-white p-5">
         <div className="mb-8 border-b pb-5">
           <h2 className="text-xl font-bold">
-            MediCare Connect
+            OnlineClinic
           </h2>
           <p className="text-sm text-gray-500">
             Patient Dashboard

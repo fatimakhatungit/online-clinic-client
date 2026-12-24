@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -11,7 +12,6 @@ import {
   LogOut,
   LayoutDashboard,
   ChevronDown,
-  Phone,
   Search,
   Settings,
 } from "lucide-react";
@@ -23,91 +23,149 @@ export function MainNavbar() {
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
   const router = useRouter();
   const pathname = usePathname();
 
-  // Scroll shadow effect (Doctris style)
+  // Role-based dashboard route
+  const dashboardRoute =
+    user?.role === "admin"
+      ? "/dashboard/admin"
+      : user?.role === "doctor"
+        ? "/dashboard/doctor"
+        : "/dashboard/patient";
+
+  // Role-based profile route
+  const profileRoute =
+    user?.role === "admin"
+      ? "/dashboard/admin/profile"
+      : user?.role === "doctor"
+        ? "/dashboard/doctor/profile"
+        : "/dashboard/patient/profile";
+
+  // Public navigation links
+  const links = [
+    { href: "/", label: "Home" },
+    { href: "/doctors", label: "Doctors" },
+    { href: "/contact", label: "Contact" },
+  ];
+
+  // Scroll effect
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 10);
+    };
+
+    handleScroll();
+
+    window.addEventListener("scroll", handleScroll);
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
 
-  // Get Current User
+  // Fetch current user
   useEffect(() => {
+    let active = true;
+
     const getUser = async () => {
       if (!API_URL) {
         setLoading(false);
         return;
       }
 
+      setLoading(true);
+
       try {
         const res = await fetch(`${API_URL}/auth/me`, {
           credentials: "include",
+          cache: "no-store",
         });
 
         if (!res.ok) {
-          setUser(null);
+          if (active) setUser(null);
           return;
         }
 
         const data = await res.json();
-        setUser(data.user || null);
+
+        if (active) {
+          setUser(data.user || null);
+        }
       } catch (error) {
         console.error("User fetch error:", error);
-        setUser(null);
+
+        if (active) setUser(null);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     getUser();
-  }, []);
 
-  const dashboardRoute =
-    user?.role === "admin"
-      ? "/admin"
-      : user?.role === "doctor"
-        ? "/doctor"
-        : "/patient";
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
+  // Logout
   const handleLogout = async () => {
+    if (!API_URL || loggingOut) return;
+
+    setLoggingOut(true);
+
     try {
       const res = await fetch(`${API_URL}/auth/logout`, {
         method: "POST",
         credentials: "include",
       });
 
-      if (!res.ok) throw new Error("Logout failed");
+      if (!res.ok) {
+        throw new Error("Logout failed");
+      }
 
       setUser(null);
       setMenuOpen(false);
+
       router.push("/");
       router.refresh();
     } catch (error) {
       console.error("Logout error:", error);
+      alert("Logout failed. Please try again.");
+    } finally {
+      setLoggingOut(false);
     }
   };
 
-  const links = [
-    { href: "/", label: "Home" },
-    { href: "/doctors", label: "Doctors" },
-    { href: "/about", label: "About Us" },
-    { href: "/contact", label: "Contact" },
-  ];
+  // Active link
+  const isActive = (href) => {
+    if (href === "/") return pathname === "/";
+
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
+  // Close mobile menu
+  const closeMenu = () => setMenuOpen(false);
 
   return (
     <header
-      className={`abulate top-0 left-0 right-0 z-[9999] w-full bg-white transition-all duration-300 ${
+      className={`sticky top-0 left-0 z-[9999] w-full bg-white transition-all duration-300 ${
         scrolled
-          ? "shadow-[0_4px_20px_rgba(22,28,45,0.08)] py-0"
-          : "border-b border-slate-100 py-0"
+          ? "shadow-[0_4px_20px_rgba(22,28,45,0.08)]"
+          : "border-b border-slate-100"
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="h-[74px] flex items-center justify-between gap-4">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-[74px] items-center justify-between gap-4">
+
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/"
+            onClick={closeMenu}
+            className="flex shrink-0 items-center gap-2"
+          >
             <Image
               src="/assets/logo.png"
               width={32}
@@ -116,101 +174,109 @@ export function MainNavbar() {
               priority
               className="object-contain"
             />
-            <span className="text-[#161C2D] text-[22px] font-bold tracking-tight">
+
+            <span className="text-[22px] font-bold tracking-tight text-[#161C2D]">
               Online<span className="text-[#396CF0]">Clinic</span>
             </span>
           </Link>
 
-          {/* Center Navigation (Doctris style) */}
-          <nav className="hidden lg:flex items-center gap-8">
-            {links.map((link) => {
-              const isActive = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`text-[13px] font-bold uppercase tracking-[0.06em] transition-colors ${
-                    isActive
-                      ? "text-[#396CF0]"
-                      : "text-[#161C2D] hover:text-[#396CF0]"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-
-            
+          {/* Desktop Navigation */}
+          <nav className="hidden items-center gap-8 lg:flex">
+            {links.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`text-[13px] font-bold uppercase tracking-[0.06em] transition-colors ${
+                  isActive(link.href)
+                    ? "text-[#396CF0]"
+                    : "text-[#161C2D] hover:text-[#396CF0]"
+                }`}
+              >
+                {link.label}
+              </Link>
+            ))}
           </nav>
 
-          {/* Right Circular Icons & Profile (Doctris style) */}
-          <div className="hidden lg:flex items-center gap-2.5">
+          {/* Desktop Actions */}
+          <div className="hidden items-center gap-3 lg:flex">
+
             <Link
               href="/doctors"
               aria-label="Search doctors"
-              className="w-9 h-9 rounded-full bg-[#396CF0] hover:bg-[#2E5BDB] text-white flex items-center justify-center shadow-[0_3px_10px_rgba(57,108,240,0.3)] transition-colors"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#396CF0] text-white shadow-sm transition hover:bg-[#2E5BDB]"
             >
               <Search size={16} />
             </Link>
 
-            {!loading && !user ? (
+            {loading ? (
+              <div className="h-9 w-24 animate-pulse rounded-full bg-slate-100" />
+            ) : !user ? (
               <>
                 <Link
                   href="/login"
-                  className="ml-1 px-4 py-2 text-[13px] font-bold uppercase tracking-wide text-[#161C2D] hover:text-[#396CF0] transition-colors"
+                  className="ml-1 px-4 py-2 text-[13px] font-bold uppercase tracking-wide text-[#161C2D] transition hover:text-[#396CF0]"
                 >
                   Login
                 </Link>
+
                 <Link
                   href="/register"
-                  className="inline-flex items-center justify-center rounded-md bg-[#396CF0] hover:bg-[#2E5BDB] text-white px-4 py-2 text-[13px] font-semibold shadow-[0_3px_10px_rgba(57,108,240,0.3)] transition-colors"
+                  className="inline-flex items-center justify-center rounded-md bg-[#396CF0] px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#2E5BDB]"
                 >
                   Register
                 </Link>
               </>
-            ) : user ? (
+            ) : (
               <>
                 <Link
-                  href="/profile"
-                  aria-label="Account settings"
-                  className="w-9 h-9 rounded-full bg-[#396CF0] hover:bg-[#2E5BDB] text-white flex items-center justify-center shadow-[0_3px_10px_rgba(57,108,240,0.3)] transition-colors"
+                  href={profileRoute}
+                  aria-label="My profile"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#396CF0] text-white shadow-sm transition hover:bg-[#2E5BDB]"
                 >
                   <Settings size={16} />
                 </Link>
 
-                <div className="relative group ml-1">
+                <div className="group relative ml-1">
                   <button
                     type="button"
-                    className="flex items-center gap-1.5 rounded-full focus:outline-none"
+                    className="flex items-center gap-2 rounded-full focus:outline-none"
+                    aria-label="Open account menu"
                   >
-                    <div className="w-9 h-9 rounded-full bg-[#EAF0FF] text-[#396CF0] border-2 border-white shadow-sm flex items-center justify-center font-bold text-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-[#EAF0FF] text-sm font-bold text-[#396CF0] shadow-sm">
                       {user.name?.charAt(0)?.toUpperCase() || "U"}
                     </div>
+
                     <ChevronDown size={14} className="text-[#8492A6]" />
                   </button>
 
-                  <div className="absolute right-0 top-full hidden group-hover:block group-focus-within:block w-52 pt-3">
-                    <div className="bg-white rounded-lg shadow-[0_10px_30px_rgba(22,28,45,0.12)] border border-slate-100 py-2">
-                      <div className="px-4 py-2 border-b border-slate-100">
-                        <p className="text-sm font-semibold text-[#161C2D] truncate">
+                  <div className="absolute right-0 top-full hidden w-56 pt-3 group-hover:block group-focus-within:block">
+                    <div className="rounded-lg border border-slate-100 bg-white py-2 shadow-[0_10px_30px_rgba(22,28,45,0.12)]">
+
+                      <div className="border-b border-slate-100 px-4 py-3">
+                        <p className="truncate text-sm font-semibold text-[#161C2D]">
                           {user.name}
                         </p>
-                        <p className="text-xs text-[#8492A6] truncate">
+
+                        <p className="truncate text-xs text-[#8492A6]">
                           {user.email}
+                        </p>
+
+                        <p className="mt-1 text-xs capitalize text-[#396CF0]">
+                          {user.role}
                         </p>
                       </div>
 
                       <Link
                         href={dashboardRoute}
-                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#334155] hover:bg-[#F4F7FE] hover:text-[#396CF0]"
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#334155] transition hover:bg-[#F4F7FE] hover:text-[#396CF0]"
                       >
                         <LayoutDashboard size={15} />
                         Dashboard
                       </Link>
 
                       <Link
-                        href="/profile"
-                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#334155] hover:bg-[#F4F7FE] hover:text-[#396CF0]"
+                        href={profileRoute}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#334155] transition hover:bg-[#F4F7FE] hover:text-[#396CF0]"
                       >
                         <User size={15} />
                         My Profile
@@ -219,25 +285,24 @@ export function MainNavbar() {
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50"
+                        disabled={loggingOut}
+                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-red-500 transition hover:bg-red-50 disabled:opacity-50"
                       >
                         <LogOut size={15} />
-                        Logout
+                        {loggingOut ? "Logging out..." : "Logout"}
                       </button>
                     </div>
                   </div>
                 </div>
               </>
-            ) : (
-              <div className="w-24 h-9 rounded-full bg-slate-100 animate-pulse" />
             )}
           </div>
 
           {/* Mobile Toggle */}
           <button
             type="button"
-            onClick={() => setMenuOpen(!menuOpen)}
-            className="lg:hidden w-10 h-10 flex items-center justify-center rounded-md bg-[#F1F5FF] text-[#396CF0]"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="flex h-10 w-10 items-center justify-center rounded-md bg-[#F1F5FF] text-[#396CF0] lg:hidden"
             aria-label="Toggle menu"
             aria-expanded={menuOpen}
           >
@@ -248,22 +313,32 @@ export function MainNavbar() {
 
       {/* Mobile Menu */}
       {menuOpen && (
-        <div className="lg:hidden absolute top-full left-0 w-full bg-white shadow-xl border-t border-slate-100">
+        <div className="absolute left-0 top-full z-[9999] w-full border-t border-slate-100 bg-white shadow-xl lg:hidden">
+
           {user && (
-            <div className="px-5 py-4 bg-[#F8F9FC] border-b border-slate-100">
-              <p className="font-semibold text-[#161C2D]">{user.name}</p>
-              <p className="text-xs text-[#64748B]">{user.email}</p>
+            <div className="border-b border-slate-100 bg-[#F8F9FC] px-5 py-4">
+              <p className="font-semibold text-[#161C2D]">
+                {user.name}
+              </p>
+
+              <p className="text-xs text-[#64748B]">
+                {user.email}
+              </p>
+
+              <p className="mt-1 text-xs capitalize text-[#396CF0]">
+                {user.role}
+              </p>
             </div>
           )}
 
-          <nav className="p-4 space-y-1">
+          <nav className="space-y-1 p-4">
             {links.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                onClick={() => setMenuOpen(false)}
-                className={`block px-4 py-2.5 rounded-md text-sm font-semibold uppercase tracking-wide ${
-                  pathname === link.href
+                onClick={closeMenu}
+                className={`block rounded-md px-4 py-2.5 text-sm font-semibold uppercase tracking-wide transition ${
+                  isActive(link.href)
                     ? "bg-[#F1F5FF] text-[#396CF0]"
                     : "text-[#334155] hover:bg-[#F4F7FE] hover:text-[#396CF0]"
                 }`}
@@ -273,65 +348,69 @@ export function MainNavbar() {
             ))}
 
             <Link
-              href="/emergency"
-              onClick={() => setMenuOpen(false)}
-              className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold uppercase tracking-wide text-red-500"
+              href="/doctors"
+              onClick={closeMenu}
+              className="flex items-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#F4F7FE]"
             >
-              <Phone size={15} />
-              Emergency
+              <Search size={16} />
+              Find a Doctor
             </Link>
 
             {user && (
               <>
                 <Link
                   href={dashboardRoute}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-[#396CF0] font-semibold bg-[#F1F5FF] rounded-md"
+                  onClick={closeMenu}
+                  className="flex items-center gap-2 rounded-md bg-[#F1F5FF] px-4 py-2.5 text-sm font-semibold text-[#396CF0]"
                 >
-                  <LayoutDashboard size={15} />
+                  <LayoutDashboard size={16} />
                   Dashboard
                 </Link>
 
                 <Link
-                  href="/profile"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-[#334155]"
+                  href={profileRoute}
+                  onClick={closeMenu}
+                  className="flex items-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#F4F7FE]"
                 >
-                  <User size={15} />
+                  <User size={16} />
                   My Profile
                 </Link>
               </>
             )}
           </nav>
 
-          <div className="p-4 border-t border-slate-100">
-            {!loading && !user ? (
-              <div className="grid grid-cols-2 gap-3">
-                <Link
-                  href="/login"
-                  onClick={() => setMenuOpen(false)}
-                  className="text-center py-2.5 border border-[#396CF0] text-[#396CF0] rounded-md text-sm font-semibold"
-                >
-                  Login
-                </Link>
-                <Link
-                  href="/register"
-                  onClick={() => setMenuOpen(false)}
-                  className="text-center py-2.5 bg-[#396CF0] text-white rounded-md text-sm font-semibold"
-                >
-                  Register
-                </Link>
-              </div>
+          <div className="border-t border-slate-100 p-4">
+            {loading ? (
+              <div className="h-10 animate-pulse rounded-md bg-slate-100" />
             ) : user ? (
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full py-2.5 bg-red-50 text-red-500 rounded-md text-sm font-semibold flex items-center justify-center gap-2"
+                disabled={loggingOut}
+                className="flex w-full items-center justify-center gap-2 rounded-md bg-red-50 py-2.5 text-sm font-semibold text-red-500 disabled:opacity-50"
               >
                 <LogOut size={15} />
-                Logout
+                {loggingOut ? "Logging out..." : "Logout"}
               </button>
-            ) : null}
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <Link
+                  href="/login"
+                  onClick={closeMenu}
+                  className="rounded-md border border-[#396CF0] py-2.5 text-center text-sm font-semibold text-[#396CF0]"
+                >
+                  Login
+                </Link>
+
+                <Link
+                  href="/register"
+                  onClick={closeMenu}
+                  className="rounded-md bg-[#396CF0] py-2.5 text-center text-sm font-semibold text-white"
+                >
+                  Register
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       )}

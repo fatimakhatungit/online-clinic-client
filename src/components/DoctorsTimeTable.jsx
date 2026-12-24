@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, RefreshCw } from "lucide-react";
@@ -20,11 +20,18 @@ const days = [
 
 // Format time: 09:00 => 09:00 AM
 const formatTime = (time) => {
-  if (!time) return "";
+  if (!time || typeof time !== "string") return "";
 
   const [hour, minute] = time.split(":").map(Number);
 
-  if (Number.isNaN(hour) || Number.isNaN(minute)) {
+  if (
+    Number.isNaN(hour) ||
+    Number.isNaN(minute) ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
     return time;
   }
 
@@ -36,7 +43,7 @@ const formatTime = (time) => {
   ).padStart(2, "0")} ${period}`;
 };
 
-// Format date
+// Format date without timezone shifting
 const formatDate = (date) => {
   if (!date) return "";
 
@@ -50,17 +57,28 @@ const formatDate = (date) => {
   });
 };
 
-// Get doctor image URL
+// Get doctor image URL safely
 const getImageUrl = (image) => {
-  if (!image) return null;
+  if (!image || typeof image !== "string") return null;
 
-  if (image.startsWith("http://") || image.startsWith("https://")) {
+  if (
+    image.startsWith("http://") ||
+    image.startsWith("https://")
+  ) {
     return image;
   }
 
   if (!API_URL) return null;
 
   return `${API_URL.replace(/\/$/, "")}/${image.replace(/^\//, "")}`;
+};
+
+// Sort time slots
+const sortTimes = (a, b) => {
+  const [aHour, aMinute] = a.split(":").map(Number);
+  const [bHour, bMinute] = b.split(":").map(Number);
+
+  return aHour * 60 + aMinute - (bHour * 60 + bMinute);
 };
 
 export default function DoctorsTimeTable() {
@@ -70,8 +88,8 @@ export default function DoctorsTimeTable() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Fetch weekly schedule
-  const fetchWeeklySchedule = async () => {
+  // Fetch weekly doctor schedule
+  const fetchWeeklySchedule = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -114,19 +132,22 @@ export default function DoctorsTimeTable() {
       console.error("Doctors schedule error:", err);
 
       setError(
-        err.message || "Something went wrong while loading schedule."
+        err.message ||
+          "Something went wrong while loading schedule."
       );
 
       setDoctors([]);
+      setWeekStart("");
+      setWeekEnd("");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   // Load schedule when component mounts
   useEffect(() => {
     fetchWeeklySchedule();
-  }, []);
+  }, [fetchWeeklySchedule]);
 
   // Safely get all doctor days
   const allDoctorDays = doctors.flatMap((doctor) =>
@@ -140,27 +161,24 @@ export default function DoctorsTimeTable() {
         Array.isArray(day.slots)
           ? day.slots
               .map((slot) => slot.time)
-              .filter(Boolean)
+              .filter(
+                (time) =>
+                  typeof time === "string" &&
+                  /^\d{2}:\d{2}$/.test(time)
+              )
           : []
       )
     ),
-  ].sort((a, b) => {
-    const [aHour, aMinute] = a.split(":").map(Number);
-    const [bHour, bMinute] = b.split(":").map(Number);
-
-    return (
-      aHour * 60 + aMinute - (bHour * 60 + bMinute)
-    );
-  });
+  ].sort(sortTimes);
 
   // Get all doctors available at a specific day and time
   const getSlots = (dayName, time) => {
     const matchingSlots = [];
 
     doctors.forEach((doctor) => {
-      const doctorDay = (doctor.days || []).find(
-        (day) => day.day === dayName
-      );
+      const doctorDay = Array.isArray(doctor.days)
+        ? doctor.days.find((day) => day.day === dayName)
+        : null;
 
       if (!doctorDay || !Array.isArray(doctorDay.slots)) {
         return;
@@ -181,13 +199,90 @@ export default function DoctorsTimeTable() {
     return matchingSlots;
   };
 
-  // Get date for weekday
+  // Get date for each weekday
   const getDayDate = (dayName) => {
     const doctorDay = allDoctorDays.find(
       (item) => item.day === dayName
     );
 
     return doctorDay?.date || "";
+  };
+
+  // Doctor card
+  const DoctorSlotCard = ({ slot }) => {
+    const doctor = slot.doctor;
+    const doctorId = doctor.doctorId;
+    const imageUrl = getImageUrl(doctor.image);
+    const isAvailable = slot.status === "available";
+
+    return (
+      <div className="rounded-lg border border-slate-100 bg-white p-3 transition hover:border-[#396CF0]/30 hover:shadow-md">
+        {/* Doctor Information */}
+        <div className="mb-3 flex items-center gap-3">
+          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100">
+            {imageUrl ? (
+              <Image
+                src={imageUrl}
+                alt={doctor.name || "Doctor"}
+                fill
+                sizes="44px"
+                unoptimized
+                className="object-cover object-top"
+              />
+            ) : (
+              <span className="text-sm font-bold text-[#396CF0]">
+                {doctor.name?.charAt(0)?.toUpperCase() || "D"}
+              </span>
+            )}
+          </div>
+
+          <div className="min-w-0">
+            <h6 className="truncate text-sm font-semibold text-[#161C2D]">
+              {doctor.name || "Doctor"}
+            </h6>
+
+            <p className="truncate text-xs text-[#8492A6]">
+              {doctor.specialization || "General"}
+            </p>
+          </div>
+        </div>
+
+        {/* Slot Information */}
+        <div
+          className={`rounded border px-2 py-2 text-center ${
+            isAvailable
+              ? "border-green-200 bg-green-50"
+              : "border-red-200 bg-red-50"
+          }`}
+        >
+          <span
+            className={`block text-xs font-semibold ${
+              isAvailable ? "text-green-700" : "text-red-600"
+            }`}
+          >
+            {slot.range || formatTime(slot.time)}
+          </span>
+
+          <span
+            className={`mt-1 block text-[11px] font-semibold ${
+              isAvailable ? "text-green-600" : "text-red-500"
+            }`}
+          >
+            {isAvailable ? "Available" : "Booked"}
+          </span>
+        </div>
+
+        {/* Booking Link */}
+        {isAvailable && doctorId && (
+          <Link
+            href={`/doctors/${doctorId}`}
+            className="mt-3 block rounded-md bg-[#396CF0]/10 px-2 py-2 text-center text-xs font-semibold text-[#396CF0] transition hover:bg-[#396CF0] hover:text-white"
+          >
+            Book Appointment
+          </Link>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -233,9 +328,7 @@ export default function DoctorsTimeTable() {
       {/* Error */}
       {!loading && error && (
         <div className="mx-auto mt-12 max-w-2xl rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-          <p className="text-sm text-red-600">
-            {error}
-          </p>
+          <p className="text-sm text-red-600">{error}</p>
 
           <button
             type="button"
@@ -263,17 +356,26 @@ export default function DoctorsTimeTable() {
           <p className="mt-2 text-sm text-[#8492A6]">
             Doctors have not added their weekly availability yet.
           </p>
+
+          <button
+            type="button"
+            onClick={fetchWeeklySchedule}
+            className="mt-5 inline-flex items-center gap-2 rounded-md border border-[#396CF0] px-4 py-2 text-sm font-semibold text-[#396CF0] transition hover:bg-[#396CF0] hover:text-white"
+          >
+            <RefreshCw size={14} />
+            Refresh Schedule
+          </button>
         </div>
       )}
 
       {/* Weekly Timetable */}
       {!loading && !error && doctors.length > 0 && (
-        <div className="mt-12 w-full px-4 sm:px-6">
+        <div className="mx-auto mt-12 max-w-[1600px] px-4 sm:px-6 lg:px-8">
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-[0_6px_24px_rgba(22,28,45,0.05)]">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-200">
-                  <th className="min-w-[120px] border-r border-slate-200 px-4 py-5 text-center text-sm font-semibold text-[#161C2D]">
+                <tr className="border-b border-slate-200 bg-slate-50">
+                  <th className="sticky left-0 z-10 min-w-[120px] border-r border-slate-200 bg-slate-50 px-4 py-5 text-center text-sm font-semibold text-[#161C2D]">
                     Time Table
                   </th>
 
@@ -299,7 +401,7 @@ export default function DoctorsTimeTable() {
                       key={time}
                       className="border-b border-slate-200 last:border-b-0"
                     >
-                      <th className="whitespace-nowrap border-r border-slate-200 px-4 py-6 text-center text-sm font-semibold text-[#161C2D]">
+                      <th className="sticky left-0 z-[1] whitespace-nowrap border-r border-slate-200 bg-white px-4 py-6 text-center text-sm font-semibold text-[#161C2D]">
                         {formatTime(time)}
                       </th>
 
@@ -311,83 +413,20 @@ export default function DoctorsTimeTable() {
                             key={dayName}
                             className="min-w-[230px] border-r border-slate-200 p-3 align-top last:border-r-0"
                           >
-                            {slots.length > 0 && (
+                            {slots.length > 0 ? (
                               <div className="space-y-4">
-                                {slots.map((slot, index) => {
-                                  const doctor = slot.doctor;
-                                  const doctorId = doctor.doctorId;
-                                  const imageUrl = getImageUrl(
-                                    doctor.image
-                                  );
-
-                                  return (
-                                    <div
-                                      key={`${doctorId}-${slot.time}-${index}`}
-                                      className="rounded-lg border border-slate-100 bg-white p-3"
-                                    >
-                                      {/* Doctor Information */}
-                                      <div className="mb-3 flex items-center gap-3">
-                                        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100">
-                                          {imageUrl ? (
-                                            <Image
-                                              src={imageUrl}
-                                              alt={doctor.name || "Doctor"}
-                                              fill
-                                              sizes="44px"
-                                              unoptimized
-                                              className="object-cover object-top"
-                                            />
-                                          ) : (
-                                            <span className="text-sm font-bold text-[#396CF0]">
-                                              {doctor.name
-                                                ?.charAt(0)
-                                                ?.toUpperCase() || "D"}
-                                            </span>
-                                          )}
-                                        </div>
-
-                                        <div className="min-w-0">
-                                          <h6 className="truncate text-sm font-semibold text-[#161C2D]">
-                                            {doctor.name || "Doctor"}
-                                          </h6>
-
-                                          <p className="truncate text-xs text-[#8492A6]">
-                                            {doctor.specialization || "General"}
-                                          </p>
-                                        </div>
-                                      </div>
-
-                                      {/* Slot Information */}
-                                      <div className="rounded border border-[#396CF0]/20 bg-[#396CF0]/10 px-2 py-2 text-center">
-                                        <span className="block text-xs font-medium text-[#396CF0]">
-                                          {slot.range || formatTime(slot.time)}
-                                        </span>
-
-                                        <span
-                                          className={`mt-1 block text-[11px] font-semibold ${
-                                            slot.status === "available"
-                                              ? "text-green-600"
-                                              : "text-red-500"
-                                          }`}
-                                        >
-                                          {slot.status === "available"
-                                            ? "Available"
-                                            : "Booked"}
-                                        </span>
-                                      </div>
-
-                                      {/* Booking Link */}
-                                      {slot.status === "available" && doctorId && (
-                                        <Link
-                                          href={`/doctors/${doctorId}`}
-                                          className="mt-2 block text-center text-xs font-semibold text-[#396CF0] transition hover:text-[#2E5BDB] hover:underline"
-                                        >
-                                          Book Appointment
-                                        </Link>
-                                      )}
-                                    </div>
-                                  );
-                                })}
+                                {slots.map((slot, index) => (
+                                  <DoctorSlotCard
+                                    key={`${slot.doctor.doctorId}-${slot.time}-${index}`}
+                                    slot={slot}
+                                  />
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="flex min-h-[100px] items-center justify-center">
+                                <span className="text-xs text-slate-300">
+                                  —
+                                </span>
                               </div>
                             )}
                           </td>

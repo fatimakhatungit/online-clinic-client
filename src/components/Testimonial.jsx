@@ -21,7 +21,7 @@ const testimonials = [
     name: "Dr. Sarah Johnson",
     role: "Cardiologist",
     image: "/assets/testi_1_2.png",
-    text: "MediCare Connect made booking appointments simple and stress-free. Highly recommended for families seeking quick consultations.",
+    text: "OnlineClinic made booking appointments simple and stress-free. Highly recommended for families seeking quick consultations.",
     rating: 5,
   },
   {
