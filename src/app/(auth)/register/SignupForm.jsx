@@ -1,33 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { Card, Button, Link, TextField, Label, Input } from "@heroui/react";
-import { Eye, EyeOff } from "lucide-react";
-import { signUp } from "@/lib/auth-client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
+import { fetcher } from "@/lib/api";
 
 export default function SignupForm() {
   const router = useRouter();
 
   const [form, setForm] = useState({
-  name: "",
-  email: "",
-  phone: "",
-  password: "",
-  confirmPassword: "",
-  role: "patient",
-  gender: "male",
-  photo: "",
-
-  specialization: "",
-  qualifications: "",
-  experience: "",
-  consultationFee: "",  
-  hospitalName: "",
-});
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    role: "patient",
+  });
 
   const [showPassword, setShowPassword] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -35,277 +25,264 @@ export default function SignupForm() {
   const passwordRegex = /^(?=.*[0-9])(?=.*[!@#$%^&*]).{6,}$/;
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   };
 
- const handleSignup = async (e) => {
-  e.preventDefault();
+  const handleSignup = async (e) => {
+    e.preventDefault();
 
-  setError("");
-  setSuccess("");
+    setError("");
+    setSuccess("");
 
-  if (!form.name || !form.email || !form.password) {
-    return setError("All required fields are required");
-  }
+    const name = form.name.trim();
+    const email = form.email.trim().toLowerCase();
 
-  if (!passwordRegex.test(form.password)) {
-    return setError(
-      "Password must be at least 6 characters with 1 number and 1 special character."
-    );
-  }
-
-  if (form.password !== form.confirmPassword) {
-    return setError("Passwords do not match");
-  }
-
-  setLoading(true);
-
-  try {
-    // Better Auth Signup
-    const result = await signUp.email({
-      email: form.email,
-      password: form.password,
-      name: form.name,
-      image: form.photo || "",
-    });
-
-    if (result.error) {
-      setError(result.error.message);
+    if (!name || !email || !form.password || !form.confirmPassword) {
+      setError("Please fill in all required fields.");
       return;
     }
 
-    // Save User
-    await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        name: form.name,
-        email: form.email,
-        phone: form.phone,
-        gender: form.gender,
-        role: form.role,
-        photo: form.photo,
-      }),
-    });
+    if (!passwordRegex.test(form.password)) {
+      setError(
+        "Password must be at least 6 characters with 1 number and 1 special character."
+      );
+      return;
+    }
 
-    // Doctor profile should NOT be created here
-    // Create it after login from Doctor Dashboard
+    if (form.password !== form.confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
 
-    setSuccess("Account created successfully!");
+    if (!["patient", "doctor"].includes(form.role)) {
+      setError("Please select a valid account role.");
+      return;
+    }
 
-    setTimeout(() => {
-      router.push("/login");
-    }, 1000);
-  } catch (err) {
-    console.error(err);
-    setError(err.message || "Something went wrong");
-  } finally {
-    setLoading(false);
-  }
-};
+    setLoading(true);
+
+    try {
+      const result = await fetcher("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          email,
+          password: form.password,
+          role: form.role,
+        }),
+      });
+
+      if (result.success === false) {
+        throw new Error(result.message || "Registration failed.");
+      }
+
+      setSuccess("Account created successfully! Redirecting to login...");
+
+      setTimeout(() => {
+        router.push("/login");
+      }, 1200);
+    } catch (err) {
+      setError(
+        err.message || "Unable to create account. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const inputClass =
+    "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#396CF0] focus:ring-2 focus:ring-blue-100";
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-zinc-50 px-4">
-
-      <Card className="w-full max-w-[520px] p-8 rounded-3xl border shadow-sm">
-
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
+      <div className="w-full max-w-[520px] rounded-3xl border border-slate-100 bg-white p-6 shadow-sm sm:p-8">
         {/* HEADER */}
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-[#163a33]">
-            Create Medical Profile
+        <div className="mb-7 text-center">
+          <h1 className="text-2xl font-bold text-[#161C2D]">
+            Create Your Account
           </h1>
-          <p className="text-sm text-zinc-500">
-            Join verified healthcare system
+
+          <p className="mt-2 text-sm text-slate-500">
+            Join Online Clinic and manage your healthcare easily.
           </p>
         </div>
 
-        <form onSubmit={handleSignup} className="flex flex-col gap-4">
-
+        <form onSubmit={handleSignup} className="flex flex-col gap-5">
           {/* NAME */}
-          <TextField>
-            <Label>Full Name</Label>
-            <Input
+          <div>
+            <label
+              htmlFor="name"
+              className="mb-2 block text-sm font-semibold text-slate-700"
+            >
+              Full Name *
+            </label>
+
+            <input
+              id="name"
               name="name"
+              type="text"
               value={form.name}
               onChange={handleChange}
-              placeholder="khadija"
+              placeholder="Enter your full name"
+              autoComplete="name"
+              className={inputClass}
+              required
             />
-          </TextField>
+          </div>
 
           {/* EMAIL */}
-          <TextField>
-            <Label>Email</Label>
-            <Input
+          <div>
+            <label
+              htmlFor="email"
+              className="mb-2 block text-sm font-semibold text-slate-700"
+            >
+              Email Address *
+            </label>
+
+            <input
+              id="email"
               name="email"
               type="email"
               value={form.email}
               onChange={handleChange}
-              placeholder="khadija@email.com"
+              placeholder="example@email.com"
+              autoComplete="email"
+              className={inputClass}
+              required
             />
-          </TextField>
+          </div>
 
-          <TextField>
-  <Label>Phone Number</Label>
-  <Input
-    name="phone"
-    value={form.phone}
-    onChange={handleChange}
-    placeholder="017XXXXXXXX"
-  />
-</TextField>
-
-          {/* PASSWORD WITH EYE ICON */}
-          <TextField>
-            <Label>Password</Label>
+          {/* PASSWORD */}
+          <div>
+            <label
+              htmlFor="password"
+              className="mb-2 block text-sm font-semibold text-slate-700"
+            >
+              Password *
+            </label>
 
             <div className="relative">
-              <Input
+              <input
+                id="password"
                 name="password"
                 type={showPassword ? "text" : "password"}
                 value={form.password}
                 onChange={handleChange}
-                placeholder="Secure password"
-                className="pr-10"
+                placeholder="Create a secure password"
+                autoComplete="new-password"
+                className={`${inputClass} pr-12`}
+                required
               />
 
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-800"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                aria-label={showPassword ? "Hide password" : "Show password"}
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showPassword ? (
+                  <EyeOff size={19} />
+                ) : (
+                  <Eye size={19} />
+                )}
               </button>
             </div>
-          </TextField>
 
-          <TextField>
-  <Label>Confirm Password</Label>
-  <Input
-    name="confirmPassword"
-    type={showPassword ? "text" : "password"}
-    value={form.confirmPassword}
-    onChange={handleChange}
-    placeholder="Confirm password"
-  />
-</TextField>
+            <p className="mt-2 text-xs text-slate-400">
+              Minimum 6 characters, including one number and one special character.
+            </p>
+          </div>
+
+          {/* CONFIRM PASSWORD */}
+          <div>
+            <label
+              htmlFor="confirmPassword"
+              className="mb-2 block text-sm font-semibold text-slate-700"
+            >
+              Confirm Password *
+            </label>
+
+            <input
+              id="confirmPassword"
+              name="confirmPassword"
+              type={showPassword ? "text" : "password"}
+              value={form.confirmPassword}
+              onChange={handleChange}
+              placeholder="Enter your password again"
+              autoComplete="new-password"
+              className={inputClass}
+              required
+            />
+          </div>
 
           {/* ROLE */}
-          <TextField>
-            <Label>Role</Label>
-           <select
+          <div>
+            <label
+              htmlFor="role"
+              className="mb-2 block text-sm font-semibold text-slate-700"
+            >
+              Register As *
+            </label>
+
+            <select
+              id="role"
               name="role"
               value={form.role}
               onChange={handleChange}
-              className="w-full border rounded-xl p-3"
+              className={inputClass}
+              required
             >
               <option value="patient">Patient</option>
               <option value="doctor">Doctor</option>
             </select>
-          </TextField>
 
-          {form.role === "doctor" && (
-  <>
-    <TextField>
-      <Label>Specialization</Label>
-      <Input
-        name="specialization"
-        value={form.specialization}
-        onChange={handleChange}
-      />
-    </TextField>
-
-    <TextField>
-      <Label>Qualifications</Label>
-      <Input
-        name="qualifications"
-        value={form.qualifications}
-        onChange={handleChange}
-      />
-    </TextField>
-
-    <TextField>
-      <Label>Experience</Label>
-      <Input
-        name="experience"
-        value={form.experience}
-        onChange={handleChange}
-      />
-    </TextField>
-
-    <TextField>
-      <Label>Consultation Fee</Label>
-      <Input
-        name="consultationFee"
-        type="number"
-        value={form.consultationFee}
-        onChange={handleChange}
-      />
-    </TextField>
-
-    <TextField>
-      <Label>Hospital Name</Label>
-      <Input
-        name="hospitalName"
-        value={form.hospitalName}
-        onChange={handleChange}
-      />
-    </TextField>
-  </>
-)}
-
-          {/* GENDER */}
-          <TextField>
-            <Label>Gender</Label>
-            <select
-              name="gender"
-              value={form.gender}
-              onChange={handleChange}
-              className="w-full border rounded-xl p-3"
-            >
-              <option value="male">Male</option>
-              <option value="female">Female</option>
-              <option value="other">Other</option>
-            </select>
-          </TextField>
-
-          {/* PHOTO */}
-          <TextField>
-            <Label>Photo URL (optional)</Label>
-            <Input
-              name="photo"
-              value={form.photo}
-              onChange={handleChange}
-              placeholder="https://..."
-            />
-          </TextField>
+            {form.role === "doctor" && (
+              <p className="mt-2 text-xs text-slate-500">
+                Doctor profile details will be added by the Admin after account registration.
+              </p>
+            )}
+          </div>
 
           {/* ERROR */}
-          {error && <p className="text-red-500 text-sm">{error}</p>}
+          {error && (
+            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+              {error}
+            </div>
+          )}
 
           {/* SUCCESS */}
-          {success && <p className="text-[#132573] text-sm">{success}</p>}
+          {success && (
+            <div className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
+              {success}
+            </div>
+          )}
 
           {/* SUBMIT */}
-          <Button
+          <button
             type="submit"
-            isLoading={loading}
-            className="w-full bg-[#132573] text-white font-semibold py-3 rounded-xl"
+            disabled={loading}
+            className="w-full rounded-xl bg-[#396CF0] px-5 py-3 font-semibold text-white transition hover:bg-[#2E5BDB] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Create Account
-          </Button>
+            {loading ? "Creating Account..." : "Create Account"}
+          </button>
 
-          {/* FOOTER */}
-          <p className="text-center text-sm text-zinc-500">
-            Already have account?{" "}
-            <Link href="/login" className="font-semibold text-black">
+          {/* LOGIN LINK */}
+          <p className="text-center text-sm text-slate-500">
+            Already have an account?{" "}
+            <Link
+              href="/login"
+              className="font-semibold text-[#396CF0] hover:underline"
+            >
               Login
             </Link>
           </p>
-
         </form>
-      </Card>
+      </div>
     </div>
   );
 }

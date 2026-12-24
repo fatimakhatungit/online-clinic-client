@@ -90,8 +90,9 @@ const createPaymentIntent = async () => {
     try {
       setPaying(true);
       setError("");
-
+console.log("STEP 1: Confirming card payment");
       const result = await stripe.confirmCardPayment(
+        
         clientSecret,
         {
           payment_method: {

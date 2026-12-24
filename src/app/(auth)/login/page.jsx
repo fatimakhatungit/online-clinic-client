@@ -1,8 +1,8 @@
-
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { GoogleLogin } from "@react-oauth/google";
 
 import {
   Card,
@@ -24,10 +24,21 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const redirectUser = (user) => {
+    if (user.role === "admin") {
+      router.replace("/dashboard/admin");
+    } else if (user.role === "doctor") {
+      router.replace("/dashboard/doctor");
+    } else if (user.role === "patient") {
+      router.replace("/dashboard/patient");
+    } else {
+      throw new Error("Invalid user role");
+    }
+  };
+
   // EMAIL AND PASSWORD LOGIN
   const handleLogin = async (e) => {
     e.preventDefault();
-
     setError("");
 
     if (!email.trim() || !password) {
@@ -43,7 +54,6 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      // Step 1: Express Login
       const loginRes = await fetch(`${API_URL}/auth/login`, {
         method: "POST",
         headers: {
@@ -62,33 +72,17 @@ export default function LoginPage() {
         throw new Error(loginData.message || "Login failed");
       }
 
-      // Step 2: Get Current User
       const userRes = await fetch(`${API_URL}/auth/me`, {
-        method: "GET",
         credentials: "include",
       });
 
       const userData = await userRes.json();
 
       if (!userRes.ok || !userData.success || !userData.user) {
-        throw new Error(
-          userData.message || "Unable to verify user"
-        );
+        throw new Error(userData.message || "Unable to verify user");
       }
 
-      const user = userData.user;
-
-      // Step 3: Role Based Redirect
-      if (user.role === "admin") {
-        router.replace("/dashboard/admin");
-      } else if (user.role === "doctor") {
-        router.replace("/dashboard/doctor");
-      } else if (user.role === "patient") {
-        router.replace("/dashboard/patient");
-      } else {
-        throw new Error("Invalid user role");
-      }
-
+      redirectUser(userData.user);
     } catch (err) {
       console.error("Login Error:", err);
       setError(err.message || "Something went wrong");
@@ -97,11 +91,55 @@ export default function LoginPage() {
     }
   };
 
-  // GOOGLE LOGIN - TEMPORARILY DISABLED
-  const handleGoogle = () => {
-    setError(
-      "Google login will be available after Google authentication setup."
-    );
+  // GOOGLE LOGIN
+  const handleGoogleSuccess = async (credentialResponse) => {
+    setError("");
+    setLoading(true);
+
+    try {
+      if (!API_URL) {
+        throw new Error("API URL is not configured");
+      }
+
+      if (!credentialResponse?.credential) {
+        throw new Error("Google authentication failed");
+      }
+
+      const response = await fetch(`${API_URL}/auth/google`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          credential: credentialResponse.credential,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Google login failed");
+      }
+
+      // Verify session using backend cookie
+      const userRes = await fetch(`${API_URL}/auth/me`, {
+        credentials: "include",
+      });
+
+      const userData = await userRes.json();
+
+      if (!userRes.ok || !userData.success || !userData.user) {
+        throw new Error(userData.message || "Unable to verify Google user");
+      }
+
+      redirectUser(userData.user);
+    } catch (err) {
+      console.error("Google Login Error:", err);
+      setError(err.message || "Google login failed");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -110,8 +148,6 @@ export default function LoginPage() {
 
       <div className="min-h-screen flex items-center justify-center bg-[#f5f7f9] px-4">
         <Card className="w-full max-w-md p-8 rounded-2xl shadow-lg border">
-
-          {/* HEADER */}
           <div className="text-center mb-6">
             <h1 className="text-2xl font-bold">
               Access Secure Portal
@@ -122,10 +158,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* FORM */}
           <form onSubmit={handleLogin} className="space-y-5">
-
-            {/* EMAIL */}
             <div>
               <Label>Email Address</Label>
 
@@ -138,11 +171,11 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="border-0 outline-none w-full"
+                  disabled={loading}
                 />
               </div>
             </div>
 
-            {/* PASSWORD */}
             <div>
               <Label>Secure Passkey</Label>
 
@@ -155,18 +188,17 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="border-0 outline-none w-full"
+                  disabled={loading}
                 />
               </div>
             </div>
 
-            {/* ERROR */}
             {error && (
               <p className="text-sm text-red-500">
                 {error}
               </p>
             )}
 
-            {/* LOGIN BUTTON */}
             <Button
               type="submit"
               isLoading={loading}
@@ -177,36 +209,29 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          {/* DIVIDER */}
           <div className="flex items-center my-6">
-            <div className="flex-1 border-t"></div>
-
+            <div className="flex-1 border-t" />
             <span className="px-3 text-xs text-gray-400">
               OR GOOGLE SSO
             </span>
-
-            <div className="flex-1 border-t"></div>
+            <div className="flex-1 border-t" />
           </div>
 
-          {/* GOOGLE LOGIN */}
-          <Button
-            onClick={handleGoogle}
-            variant="bordered"
-            className="w-full h-12 rounded-xl"
-            isDisabled={loading}
-          >
-            <img
-              src="https://www.google.com/favicon.ico"
-              alt="Google"
-              className="w-5 h-5"
+          <div className="flex justify-center">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => {
+                setError("Google authentication failed. Please try again.");
+              }}
+              useOneTap={false}
+              theme="outline"
+              size="large"
+              shape="rectangular"
+              text="continue_with"
+              width="320"
             />
+          </div>
 
-            <span className="ml-2">
-              Authorize with Google
-            </span>
-          </Button>
-
-          {/* FOOTER */}
           <p className="text-center text-sm mt-5">
             Do not have a healthcare profile?{" "}
             <a
@@ -216,7 +241,6 @@ export default function LoginPage() {
               Create personal account
             </a>
           </p>
-
         </Card>
       </div>
     </div>

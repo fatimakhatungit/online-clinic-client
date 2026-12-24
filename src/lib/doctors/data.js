@@ -3,20 +3,45 @@ const API = process.env.NEXT_PUBLIC_API_URL;
 /* ================= ALL DOCTORS ================= */
 export const fetchDoctors = async (search = "") => {
   try {
-    const res = await fetch(
-      `${API}/doctors?search=${search}`,
-      {
-        cache: "no-store",
-      }
-    );
-
-    if (!res.ok) {
-      throw new Error("Failed to fetch doctors");
+    if (!API) {
+      throw new Error("API URL is not configured");
     }
 
-    return await res.json();
+    const params = new URLSearchParams();
+
+    if (search.trim()) {
+      params.set("search", search.trim());
+    }
+
+    const query = params.toString();
+    const url = `${API}/doctors${query ? `?${query}` : ""}`;
+
+    const res = await fetch(url, {
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      throw new Error(`Failed to fetch doctors: ${res.status}`);
+    }
+
+    const data = await res.json();
+
+    // Supports both array and object responses
+    if (Array.isArray(data)) {
+      return data;
+    }
+
+    if (Array.isArray(data.doctors)) {
+      return data.doctors;
+    }
+
+    if (Array.isArray(data.data)) {
+      return data.data;
+    }
+
+    return [];
   } catch (error) {
-    console.log("fetchDoctors error:", error);
+    console.error("fetchDoctors error:", error);
     return [];
   }
 };
@@ -24,8 +49,20 @@ export const fetchDoctors = async (search = "") => {
 /* ================= APPOINTMENTS ================= */
 export const fetchAppointments = async (email = "") => {
   try {
+    if (!API) {
+      throw new Error("API URL is not configured");
+    }
+
+    const params = new URLSearchParams();
+
+    if (email.trim()) {
+      params.set("email", email.trim());
+    }
+
+    const query = params.toString();
+
     const res = await fetch(
-      `${API}/appointments?email=${email}`,
+      `${API}/appointments${query ? `?${query}` : ""}`,
       {
         cache: "no-store",
       }
@@ -37,7 +74,7 @@ export const fetchAppointments = async (email = "") => {
 
     return await res.json();
   } catch (error) {
-    console.log("fetchAppointments error:", error);
+    console.error("fetchAppointments error:", error);
     return [];
   }
 };
@@ -45,20 +82,27 @@ export const fetchAppointments = async (email = "") => {
 /* ================= FEATURED DOCTORS ================= */
 export const fetchFeaturedAppointment = async () => {
   try {
-    const res = await fetch(
-      `${API}/doctors`,
-      {
-        cache: "no-store",
-      }
-    );
+    if (!API) {
+      throw new Error("API URL is not configured");
+    }
+
+    const res = await fetch(`${API}/doctors`, {
+      cache: "no-store",
+    });
 
     if (!res.ok) {
       throw new Error("Failed to fetch featured doctors");
     }
 
-    return await res.json();
+    const data = await res.json();
+
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data.doctors)) return data.doctors;
+    if (Array.isArray(data.data)) return data.data;
+
+    return [];
   } catch (error) {
-    console.log("fetchFeaturedAppointment error:", error);
+    console.error("fetchFeaturedAppointment error:", error);
     return [];
   }
 };
@@ -66,8 +110,12 @@ export const fetchFeaturedAppointment = async () => {
 /* ================= DOCTOR DETAILS ================= */
 export const fetchDoctorDetails = async (id) => {
   try {
+    if (!API || !id) {
+      throw new Error("API URL or doctor ID is missing");
+    }
+
     const res = await fetch(
-      `${API}/doctors/${id}`,
+      `${API}/doctors/${encodeURIComponent(id)}`,
       {
         cache: "no-store",
       }
@@ -79,7 +127,7 @@ export const fetchDoctorDetails = async (id) => {
 
     return await res.json();
   } catch (error) {
-    console.log("fetchDoctorDetails error:", error);
+    console.error("fetchDoctorDetails error:", error);
     return null;
   }
 };
