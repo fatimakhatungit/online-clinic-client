@@ -64,7 +64,7 @@ const departments = [
 
 export default function DepartmentsSection() {
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 mt-24">
+    <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 mt-24">
       <div className="max-w-2xl mx-auto text-center">
         <span className="inline-block rounded-full bg-[#396CF0]/10 text-[#396CF0] px-4 py-1 text-xs font-semibold uppercase tracking-wider">
           Departments
