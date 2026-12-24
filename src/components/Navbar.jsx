@@ -184,14 +184,7 @@ export function MainNavbar() {
             onClick={closeMenu}
             className="flex shrink-0 items-center gap-2"
           >
-            <Image
-              src="/assets/logo.png"
-              width={32}
-              height={32}
-              alt="Online Clinic"
-              priority
-              className="object-contain"
-            />
+           
 
             <span className="text-[22px] font-bold tracking-tight text-[#161C2D]">
               Online<span className="text-[#396CF0]">Clinic</span>
